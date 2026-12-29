@@ -1,0 +1,68 @@
+# Builds the immich_s Android APK of this fork.
+#
+# The upstream "Build Mobile" workflow needs secrets of the Immich organisation, so it cannot run here.
+# This one uses none: without a keystore the release build is signed with the debug key.
+name: Build immich_s APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'feat/open-video-in-external-player'
+      - 'build/**'
+    paths:
+      - 'mobile/**'
+      - 'native/**'
+      - 'open-api/**'
+      - 'i18n/**'
+      - '.github/workflows/build-immich-s.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+env:
+  MISE_ENV: ci
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Mise
+        uses: immich-app/devtools/actions/use-mise@629baec27565830046eb5b8ae70fbed4724ee3f5 # use-mise-action-v3.2.6
+        with:
+          github_token: ${{ github.token }}
+          working_directory: ./mobile
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: ''
+
+      - name: Install dependencies
+        run: mise //mobile:install:ci
+
+      - name: Perform codegen
+        run: mise //mobile:codegen
+
+      - name: Build Android APK
+        working-directory: ./mobile
+        run: flutter build apk --release
+
+      - name: Publish Android Artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: immich_s-apk
+          path: mobile/build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
