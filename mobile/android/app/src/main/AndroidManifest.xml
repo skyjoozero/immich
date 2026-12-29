@@ -159,6 +159,13 @@
         android:resource="@xml/external_player_paths" />
     </provider>
 
+    <!-- Streams server videos to an external player -->
+    <provider
+      android:name=".externalplayer.ExternalPlayerStreamProvider"
+      android:authorities="${applicationId}.external_player.stream"
+      android:exported="false"
+      android:grantUriPermissions="true" />
+
     <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to
     generate GeneratedPluginRegistrant.java -->

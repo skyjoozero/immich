@@ -47,6 +47,10 @@ class _ExternalPlayerButtonState extends ConsumerState<ExternalPlayerButton> {
       tooltip: item.label,
       icon: Icon(item.icon, color: Colors.white, shadows: _shadows),
       onPressed: () => _run(item.onAction),
+      onLongPress: switch (item.onSecondaryAction) {
+        final onSecondaryAction? => () => _run(onSecondaryAction),
+        null => null,
+      },
     );
   }
 }

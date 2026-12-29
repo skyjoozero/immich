@@ -18,6 +18,9 @@ enum ExternalPlayerOpenResult {
 
   /// The video could not be found on the device
   notFound,
+
+  /// The server cannot stream the video, it does not answer range requests
+  unsupported,
 }
 
 /// Android only: hands a video over to the video player app of the device
@@ -28,4 +31,9 @@ abstract class ExternalPlayerHostApi {
 
   /// Opens a video file stored in the `external_player` folder of the app cache
   ExternalPlayerOpenResult openVideoFile(String path);
+
+  /// Streams the video at the given server url to the other app, which only gets a `content://` uri.
+  /// The requests to the server are made by the app itself, with its own session.
+  @async
+  ExternalPlayerOpenResult openVideoStream(String url, String displayName);
 }

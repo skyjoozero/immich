@@ -1,7 +1,13 @@
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:immich_mobile/data/db/main/database.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
+import 'package:immich_mobile/domain/models/store.model.dart';
+import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/infrastructure/repositories/external_player.repository.dart';
+import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
 import 'package:immich_mobile/platform/external_player_api.g.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -12,6 +18,13 @@ class _MockExternalPlayerHostApi extends Mock implements ExternalPlayerHostApi {
 void main() {
   late _MockExternalPlayerHostApi api;
   late ExternalPlayerRepository sut;
+
+  setUpAll(() async {
+    // The urls of the server videos are built from the stored endpoint
+    final db = Drift(DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true));
+    await StoreService.init(storeRepository: StoreRepository(db), listenUpdates: false);
+    await StoreService.I.put(StoreKey.serverEndpoint, 'http://localhost:3000');
+  });
 
   setUp(() {
     api = _MockExternalPlayerHostApi();
@@ -79,6 +92,36 @@ void main() {
       when(() => api.openLocalVideo('42')).thenThrow(PlatformException(code: 'OPEN_FAILED'));
 
       expect(await sut.openOnDevice(localVideo()), ExternalPlayerResult.failed);
+    });
+  });
+
+  group('openStream', () {
+    test('streams the original or the playback copy of the server', () async {
+      when(() => api.openVideoStream(any(), any())).thenAnswer((_) async => ExternalPlayerOpenResult.opened);
+
+      expect(await sut.openStream(remoteVideo(), original: true), ExternalPlayerResult.opened);
+      expect(await sut.openStream(remoteVideo(), original: false), ExternalPlayerResult.opened);
+
+      final urls = verify(() => api.openVideoStream(captureAny(), 'clip.mp4')).captured.cast<String>();
+      expect(urls[0], startsWith('http://localhost:3000/assets/remote-1/original'));
+      expect(urls[1], startsWith('http://localhost:3000/assets/remote-1/video/playback'));
+    });
+
+    test('reports a server that cannot stream, so the caller can download instead', () async {
+      when(() => api.openVideoStream(any(), any())).thenAnswer((_) async => ExternalPlayerOpenResult.unsupported);
+
+      expect(await sut.openStream(remoteVideo(), original: true), ExternalPlayerResult.unsupported);
+    });
+
+    test('reports a failure when the platform call throws', () async {
+      when(() => api.openVideoStream(any(), any())).thenThrow(PlatformException(code: 'IO'));
+
+      expect(await sut.openStream(remoteVideo(), original: true), ExternalPlayerResult.failed);
+    });
+
+    test('reports a missing file for an asset that is not on the server', () async {
+      expect(await sut.openStream(localVideo(), original: true), ExternalPlayerResult.notFound);
+      verifyNever(() => api.openVideoStream(any(), any()));
     });
   });
 

@@ -20,6 +20,9 @@ enum ExternalPlayerResult {
   /// The video is not available from the requested source
   notFound,
 
+  /// The server cannot stream the video
+  unsupported,
+
   /// The download was cancelled by the user
   cancelled,
 
@@ -60,10 +63,31 @@ class ExternalPlayerRepository {
     }
   }
 
+  /// Lets the player read the server video of [asset] while it plays, nothing is downloaded up front.
+  ///
+  /// The player gets a `content://` uri of the app instead of the server url: the app reads the
+  /// video from the server on its behalf, so the session of the user never leaves the app.
+  /// Plays the [original] file, or else the playback copy that the server transcoded.
+  Future<ExternalPlayerResult> openStream(BaseAsset asset, {required bool original}) async {
+    final remoteId = asset.remoteId;
+    if (remoteId == null) {
+      return ExternalPlayerResult.notFound;
+    }
+
+    try {
+      final url = original
+          ? getOriginalUrlForRemoteId(remoteId, edited: asset.isEdited)
+          : getPlaybackUrlForRemoteId(remoteId);
+      return _toResult(await _api.openVideoStream(url, _filename(asset, remoteId)));
+    } catch (error, stack) {
+      _log.severe('Failed to stream remote video $remoteId to an external player', error, stack);
+      return ExternalPlayerResult.failed;
+    }
+  }
+
   /// Downloads the original video of [asset] into the app cache and hands it over to the player.
   ///
-  /// The file is passed as a `content://` uri of the app instead of the server url, so that
-  /// the session of the user never leaves the app.
+  /// For when streaming is not possible. As with [openStream], the server url is not passed on.
   Future<ExternalPlayerResult> openRemote(
     BaseAsset asset, {
     Completer<void>? cancelCompleter,
@@ -126,6 +150,7 @@ class ExternalPlayerRepository {
     ExternalPlayerOpenResult.opened => ExternalPlayerResult.opened,
     ExternalPlayerOpenResult.noPlayer => ExternalPlayerResult.noPlayer,
     ExternalPlayerOpenResult.notFound => ExternalPlayerResult.notFound,
+    ExternalPlayerOpenResult.unsupported => ExternalPlayerResult.unsupported,
   };
 
   static bool _isCancelled(Completer<void>? cancelCompleter) => cancelCompleter?.isCompleted ?? false;

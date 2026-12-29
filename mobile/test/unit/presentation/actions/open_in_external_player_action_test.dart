@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/infrastructure/repositories/external_player.repository.dart';
 import 'package:immich_mobile/presentation/actions/action.widget.dart';
@@ -67,6 +66,18 @@ void main() {
     ).thenAnswer((invocation) => answer(invocation.namedArguments[#cancelCompleter] as Completer<void>));
   }
 
+  void stubStream(BaseAsset asset, ExternalPlayerResult result) {
+    when(() => externalPlayer.openStream(asset, original: any(named: 'original'))).thenAnswer((_) async => result);
+  }
+
+  void verifyNeverDownloaded(BaseAsset asset) => verifyNever(
+    () => externalPlayer.openRemote(
+      asset,
+      cancelCompleter: any(named: 'cancelCompleter'),
+      onDownloadProgress: any(named: 'onDownloadProgress'),
+    ),
+  );
+
   group('OpenInExternalPlayerAction', () {
     testWidgets('is offered for a single video', (tester) async {
       await pumpAction(tester, {RemoteAssetFactory.create(type: .video)});
@@ -100,10 +111,39 @@ void main() {
       verifyNever(() => context.service.toast.error(any()));
     });
 
-    testWidgets('downloads a video that is only on the server behind a progress dialog', (tester) async {
+    testWidgets('streams a video that is only on the server, without a download', (tester) async {
+      final asset = RemoteAssetFactory.create(type: .video);
+      when(() => externalPlayer.isOnDevice(asset)).thenReturn(false);
+      stubStream(asset, ExternalPlayerResult.opened);
+
+      await pumpAction(tester, {asset});
+      await tester.tap(find.byType(ImmichIconButton));
+      await settle(tester);
+
+      verify(() => externalPlayer.openStream(asset, original: false)).called(1);
+      verifyNeverDownloaded(asset);
+      expect(find.byType(AlertDialog), findsNothing);
+      verifyNever(() => context.service.toast.error(any()));
+    });
+
+    testWidgets('streams the server copy when the file is gone from the device', (tester) async {
+      final asset = deviceVideo(remoteId: 'remote-1');
+      when(() => externalPlayer.isOnDevice(asset)).thenReturn(true);
+      when(() => externalPlayer.openOnDevice(asset)).thenAnswer((_) async => ExternalPlayerResult.notFound);
+      stubStream(asset, ExternalPlayerResult.opened);
+
+      await pumpAction(tester, {asset});
+      await tester.tap(find.byType(ImmichIconButton));
+      await settle(tester);
+
+      verify(() => externalPlayer.openStream(asset, original: any(named: 'original'))).called(1);
+    });
+
+    testWidgets('downloads the video behind a progress dialog when the server cannot stream it', (tester) async {
       final asset = RemoteAssetFactory.create(type: .video);
       final download = Completer<ExternalPlayerResult>();
       when(() => externalPlayer.isOnDevice(asset)).thenReturn(false);
+      stubStream(asset, ExternalPlayerResult.unsupported);
       stubRemote(asset, (_) => download.future);
 
       await pumpAction(tester, {asset});
@@ -111,7 +151,6 @@ void main() {
       await settle(tester);
 
       expect(find.byType(AlertDialog), findsOneWidget);
-      verifyNever(() => externalPlayer.openOnDevice(asset));
 
       download.complete(ExternalPlayerResult.opened);
       await settle(tester);
@@ -120,16 +159,16 @@ void main() {
       verifyNever(() => context.service.toast.error(any()));
     });
 
-    testWidgets('falls back to the server copy when the file is gone from the device', (tester) async {
-      final asset = deviceVideo(remoteId: 'remote-1');
-      when(() => externalPlayer.isOnDevice(asset)).thenReturn(true);
-      when(() => externalPlayer.openOnDevice(asset)).thenAnswer((_) async => ExternalPlayerResult.notFound);
+    testWidgets('the secondary action downloads the video instead of streaming it', (tester) async {
+      final asset = RemoteAssetFactory.create(type: .video);
+      when(() => externalPlayer.isOnDevice(asset)).thenReturn(false);
       stubRemote(asset, (_) async => ExternalPlayerResult.opened);
 
       await pumpAction(tester, {asset});
-      await tester.tap(find.byType(ImmichIconButton));
+      await tester.longPress(find.byType(ImmichIconButton));
       await settle(tester);
 
+      verifyNever(() => externalPlayer.openStream(asset, original: any(named: 'original')));
       verify(
         () => externalPlayer.openRemote(
           asset,
@@ -149,7 +188,7 @@ void main() {
       });
 
       await pumpAction(tester, {asset});
-      await tester.tap(find.byType(ImmichIconButton));
+      await tester.longPress(find.byType(ImmichIconButton));
       await settle(tester);
       await tester.tap(find.byType(TextButton));
       await settle(tester);
@@ -157,6 +196,19 @@ void main() {
       expect(cancel.isCompleted, isTrue);
       expect(find.byType(AlertDialog), findsNothing);
       verifyNever(() => context.service.toast.error(any()));
+    });
+
+    testWidgets('reports a stream that could not be opened', (tester) async {
+      final asset = RemoteAssetFactory.create(type: .video);
+      when(() => externalPlayer.isOnDevice(asset)).thenReturn(false);
+      stubStream(asset, ExternalPlayerResult.failed);
+
+      await pumpAction(tester, {asset});
+      await tester.tap(find.byType(ImmichIconButton));
+      await settle(tester);
+
+      verifyNeverDownloaded(asset);
+      verify(() => context.service.toast.error(any())).called(1);
     });
 
     testWidgets('tells the user when no app can play the video', (tester) async {

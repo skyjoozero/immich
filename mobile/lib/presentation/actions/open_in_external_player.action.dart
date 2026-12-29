@@ -12,6 +12,7 @@ import 'package:immich_mobile/presentation/actions/action.dart';
 import 'package:immich_mobile/providers/asset_viewer/video_player_provider.dart';
 import 'package:immich_mobile/providers/cast.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/external_player.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/toast.provider.dart';
 import 'package:immich_mobile/providers/routes.provider.dart';
 
@@ -28,8 +29,9 @@ final _stateProvider = Provider.family.autoDispose<BaseAsset?, ActionSource>((re
 
 /// Plays a video in the video player app of the device instead of the in-app player.
 ///
-/// A video that is on the device opens at once. A video that is only on the server is
-/// downloaded first, see [ExternalPlayerRepository.openRemote].
+/// A video that is on the device opens at once. A video that is only on the server is streamed
+/// to the player, see [ExternalPlayerRepository.openStream]. The secondary action downloads it
+/// first instead, for a player or a connection that does not cope with the stream.
 class OpenInExternalPlayerAction extends AssetActionBuilder {
   const OpenInExternalPlayerAction({required super.source});
 
@@ -46,15 +48,17 @@ class OpenInExternalPlayerAction extends AssetActionBuilder {
       icon: Icons.open_in_new_rounded,
       label: context.t.open_in_external_player,
       onAction: () => _open(context, ref, asset),
+      onSecondaryAction: () => _open(context, ref, asset, download: true),
     );
   }
 
-  Future<void> _open(BuildContext context, WidgetRef ref, BaseAsset asset) async {
+  Future<void> _open(BuildContext context, WidgetRef ref, BaseAsset asset, {bool download = false}) async {
     // Everything is resolved up front: when triggered from a menu, the menu and with it
     // this context are gone before a download ends.
     final navigator = Navigator.of(context);
     final repository = ref.read(externalPlayerRepositoryProvider);
     final toastService = ref.read(toastServiceProvider);
+    final streamOriginal = ref.read(appConfigProvider).viewer.loadOriginalVideo;
     // Only present while the viewer shows the video
     final videoPlayerRef = videoPlayerProvider(asset.id);
     final videoPlayer = ref.exists(videoPlayerRef) ? ref.read(videoPlayerRef.notifier) : null;
@@ -66,7 +70,7 @@ class OpenInExternalPlayerAction extends AssetActionBuilder {
       final message = switch (result) {
         .opened || .cancelled => null,
         .noPlayer => noPlayerMessage,
-        .notFound => errorMessage,
+        .notFound || .unsupported => errorMessage,
         .failed => failedMessage,
       };
       if (message != null) {
@@ -82,6 +86,15 @@ class OpenInExternalPlayerAction extends AssetActionBuilder {
       final result = await repository.openOnDevice(asset);
       // The file may have been removed from the device since the last sync
       if (result != ExternalPlayerResult.notFound || !asset.hasRemote) {
+        report(result, failedMessage: errorMessage);
+        return;
+      }
+    }
+
+    if (!download) {
+      final result = await repository.openStream(asset, original: streamOriginal);
+      // Without range requests the video cannot be streamed, it is downloaded instead
+      if (result != ExternalPlayerResult.unsupported) {
         report(result, failedMessage: errorMessage);
         return;
       }
