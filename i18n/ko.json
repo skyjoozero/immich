@@ -1640,6 +1640,8 @@
   "open": "열기",
   "open_calendar": "캘린더 열기",
   "open_in_browser": "브라우저에서 열기",
+  "open_in_external_player": "외부 플레이어로 열기",
+  "open_in_external_player_no_app": "이 동영상을 재생할 수 있는 앱이 없습니다.",
   "open_in_immich_body": "Android에서 Immich를 기본 갤러리로 설정하면 다른 앱에서 즉시 사진을 열 수 있습니다.",
   "open_in_immich_title": "Immich에서 사진 열기",
   "open_in_map_view": "지도 보기에서 열기",

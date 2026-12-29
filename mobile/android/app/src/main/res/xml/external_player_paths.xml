@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Folder of the app cache that holds the videos downloaded for an external player.
+     Keep in sync with ExternalPlayerRepository on the Dart side. -->
+<paths>
+  <cache-path name="external_player" path="external_player/" />
+</paths>

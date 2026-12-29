@@ -1666,6 +1666,8 @@
   "open": "Open",
   "open_calendar": "Open calendar",
   "open_in_browser": "Open in browser",
+  "open_in_external_player": "Open in external player",
+  "open_in_external_player_no_app": "No app found to play this video",
   "open_in_immich_body": "Set Immich as your gallery on Android to open photos straight from other apps.",
   "open_in_immich_title": "Open photos in Immich",
   "open_in_map_view": "Open in map view",

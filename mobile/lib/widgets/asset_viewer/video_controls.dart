@@ -14,9 +14,12 @@ import 'package:immich_mobile/widgets/asset_viewer/animated_play_pause.dart';
 class VideoControls extends ConsumerStatefulWidget {
   final String videoPlayerName;
 
+  /// Shown at the end of the row with the play button, in place of its end padding
+  final Widget? trailing;
+
   static const List<Shadow> _controlShadows = [Shadow(color: Colors.black87, blurRadius: 6, offset: Offset(0, 1))];
 
-  const VideoControls({super.key, required this.videoPlayerName});
+  const VideoControls({super.key, required this.videoPlayerName, this.trailing});
 
   @override
   ConsumerState<VideoControls> createState() => _VideoControlsState();
@@ -134,7 +137,7 @@ class _VideoControlsState extends ConsumerState<VideoControls> {
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              widget.trailing ?? const SizedBox(width: 12),
             ],
           ),
           Slider(

@@ -148,6 +148,17 @@
         <data android:scheme="app.immich" android:pathPrefix="/oauth-callback" />
       </intent-filter>
     </activity>
+    <!-- Shares the videos downloaded for an external player -->
+    <provider
+      android:name=".externalplayer.ExternalPlayerFileProvider"
+      android:authorities="${applicationId}.external_player"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/external_player_paths" />
+    </provider>
+
     <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to
     generate GeneratedPluginRegistrant.java -->
@@ -197,6 +208,11 @@
     <intent>
       <action android:name="android.intent.action.VIEW" />
       <data android:scheme="geo" />
+    </intent>
+    <!-- Find the video players installed on the device -->
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <data android:scheme="content" android:mimeType="video/*" />
     </intent>
   </queries>
 </manifest>

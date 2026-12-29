@@ -6,6 +6,7 @@ import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/events.model.dart';
 import 'package:immich_mobile/domain/services/timeline.service.dart';
 import 'package:immich_mobile/domain/utils/event_stream.dart';
+import 'package:immich_mobile/extensions/platform_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/presentation/actions/action.widget.dart';
 import 'package:immich_mobile/presentation/actions/archive.action.dart';
@@ -15,6 +16,7 @@ import 'package:immich_mobile/presentation/actions/delete.action.dart';
 import 'package:immich_mobile/presentation/actions/download.action.dart';
 import 'package:immich_mobile/presentation/actions/lock.action.dart';
 import 'package:immich_mobile/presentation/actions/open_in_browser.action.dart';
+import 'package:immich_mobile/presentation/actions/open_in_external_player.action.dart';
 import 'package:immich_mobile/presentation/actions/remove_from_album.action.dart';
 import 'package:immich_mobile/presentation/actions/restore.action.dart';
 import 'package:immich_mobile/presentation/actions/set_album_cover.action.dart';
@@ -65,6 +67,7 @@ enum ActionButtonType {
   share,
   shareLink,
   cast,
+  openInExternalPlayer,
   setAlbumCover,
   similarPhotos,
   setProfilePicture,
@@ -160,6 +163,11 @@ enum ActionButtonType {
             context.timelineOrigin != TimelineOrigin.localAlbum &&
             context.isOwner,
       ActionButtonType.cast => context.isCasting || context.asset.hasRemote,
+      ActionButtonType.openInExternalPlayer =>
+        CurrentPlatform.isAndroid && //
+            context.asset.isVideo && //
+            !context.isInLockedView && //
+            !context.isCasting,
       ActionButtonType.slideshow => true,
     };
   }
@@ -220,6 +228,9 @@ enum ActionButtonType {
               },
       ),
       ActionButtonType.cast => const ActionMenuItem(action: CastAction()),
+      ActionButtonType.openInExternalPlayer => ActionMenuItem(
+        action: OpenInExternalPlayerAction(source: context.source),
+      ),
     };
   }
 

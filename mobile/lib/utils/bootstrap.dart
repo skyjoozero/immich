@@ -30,6 +30,13 @@ void configureFileDownloaderNotifications() {
     progressBar: true,
   );
 
+  // Large videos fetched for an external player run in a foreground service, which needs a notification
+  FileDownloader().configureNotificationForGroup(
+    kExternalPlayerDownloadGroup,
+    running: TaskNotification(t.downloading_media, '${t.file_name_text}: {filename}'),
+    progressBar: true,
+  );
+
   FileDownloader().configureNotificationForGroup(
     kManualUploadGroup,
     running: TaskNotification(t.uploading_media, t.backup_background_service_in_progress_notification),

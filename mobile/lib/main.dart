@@ -27,6 +27,7 @@ import 'package:immich_mobile/platform/native_sync_api.g.dart';
 import 'package:immich_mobile/platform/permission_api.g.dart';
 import 'package:immich_mobile/providers/app_life_cycle.provider.dart';
 import 'package:immich_mobile/providers/asset_viewer/share_intent_upload.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/external_player.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/platform.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/locale_provider.dart';
@@ -261,6 +262,9 @@ class ImmichAppState extends ConsumerState<ImmichApp> with WidgetsBindingObserve
     ref.read(viewIntentHandlerProvider).init();
     ref.read(shareIntentUploadProvider.notifier).init();
     unawaited(ref.read(assetMediaRepositoryProvider).cleanupStaleShareFiles());
+    if (Platform.isAndroid) {
+      unawaited(ref.read(externalPlayerRepositoryProvider).cleanupStaleFiles());
+    }
   }
 
   @override

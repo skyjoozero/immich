@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:immich_mobile/constants/enums.dart';
@@ -878,6 +879,50 @@ void main() {
         );
 
         expect(ActionButtonType.advancedInfo.shouldShow(context), isFalse);
+      });
+    });
+
+    group('openInExternalPlayer button', () {
+      ActionButtonContext contextFor(BaseAsset asset, {bool isInLockedView = false, bool isCasting = false}) =>
+          ActionButtonContext(
+            asset: asset,
+            isOwner: true,
+            isArchived: false,
+            isInLockedView: isInLockedView,
+            currentAlbum: null,
+            advancedTroubleshooting: false,
+            isStacked: false,
+            source: ActionSource.viewer,
+            isCasting: isCasting,
+          );
+
+      tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      test('should show for a video, on the device or on the server', () {
+        final local = createLocalAsset(type: AssetType.video);
+        final remote = createRemoteAsset(type: AssetType.video);
+
+        expect(ActionButtonType.openInExternalPlayer.shouldShow(contextFor(local)), isTrue);
+        expect(ActionButtonType.openInExternalPlayer.shouldShow(contextFor(remote)), isTrue);
+      });
+
+      test('should not show for an image', () {
+        expect(ActionButtonType.openInExternalPlayer.shouldShow(contextFor(createRemoteAsset())), isFalse);
+      });
+
+      test('should not show in locked view or while casting', () {
+        final video = createRemoteAsset(type: AssetType.video);
+
+        expect(ActionButtonType.openInExternalPlayer.shouldShow(contextFor(video, isInLockedView: true)), isFalse);
+        expect(ActionButtonType.openInExternalPlayer.shouldShow(contextFor(video, isCasting: true)), isFalse);
+      });
+
+      test('should not show on iOS', () {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+
+        final video = createRemoteAsset(type: AssetType.video);
+
+        expect(ActionButtonType.openInExternalPlayer.shouldShow(contextFor(video)), isFalse);
       });
     });
   });

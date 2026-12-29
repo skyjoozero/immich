@@ -25,6 +25,7 @@ const String kDownloadGroupImage = 'group_image';
 const String kDownloadGroupVideo = 'group_video';
 const String kDownloadGroupLivePhoto = 'group_livephoto';
 const String kShareDownloadGroup = 'group_share';
+const String kExternalPlayerDownloadGroup = 'group_external_player';
 
 // Timeline constants
 const int kTimelineAssetLoadBatchSize = 1024;
